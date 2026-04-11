@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UniPresence – Gestion de Présence</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- QR Scanner library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+  <!-- QR Generator library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<!-- ===== SPLASH SCREEN ===== -->
+<div id="splash">
+  <div class="splash-logo">
+    <div class="splash-icon">🎓</div>
+    <h1>UniPresence</h1>
+    <p>Gestion de présence universitaire</p>
+  </div>
+  <div class="splash-loader"><div class="loader-bar"></div></div>
+</div>
+
+<!-- ===== APP SHELL ===== -->
+<div id="app" class="hidden">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <button class="icon-btn" onclick="toggleSidebar()">☰</button>
+      <div class="header-info">
+        <span class="header-title" id="header-title">Tableau de bord</span>
+        <span class="header-sub" id="header-sub">Jeudi 11 Avril 2026</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="icon-btn notif-btn" onclick="switchScreen('stats')">
+        🔔<span class="notif-badge">2</span>
+      </button>
+      <div class="avatar-small">MB</div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-profile">
+      <div class="profile-avatar">MB</div>
+      <div>
+        <div class="profile-name">Prof. Mbarga Jean</div>
+        <div class="profile-dept">Département Informatique</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" onclick="switchScreen('dashboard'); toggleSidebar()">
+        <span class="nav-icon">📊</span> Tableau de bord
+      </button>
+      <button class="nav-item" onclick="switchScreen('scanner'); toggleSidebar()">
+        <span class="nav-icon">📷</span> Scanner QR
+      </button>
+      <button class="nav-item" onclick="switchScreen('students'); toggleSidebar()">
+        <span class="nav-icon">👥</span> Étudiants
+      </button>
+      <button class="nav-item" onclick="switchScreen('sessions'); toggleSidebar()">
+        <span class="nav-icon">📅</span> Sessions
+      </button>
+      <button class="nav-item" onclick="switchScreen('stats'); toggleSidebar()">
+        <span class="nav-icon">📈</span> Statistiques
+      </button>
+      <button class="nav-item" onclick="switchScreen('generator'); toggleSidebar()">
+        <span class="nav-icon">🪪</span> Cartes QR
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <span>UniPresence v1.0</span>
+      <span>© 2026 Univ. de Douala</span>
+    </div>
+  </aside>
+
+  <!-- ===== SCREENS ===== -->
+  <main class="main-content">
+
+    <!-- DASHBOARD -->
+    <section id="screen-dashboard" class="screen active">
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-num" id="s-total">42</div>
+          <div class="stat-lbl">Étudiants inscrits</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-num" id="s-present">31</div>
+          <div class="stat-lbl">Présents</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-num" id="s-absent">8</div>
+          <div class="stat-lbl">Absents</div>
+        </div>
+        <div class="stat-card amber">
+          <div class="stat-num" id="s-late">3</div>
+          <div class="stat-lbl">En retard</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Sessions du jour</div>
+        <div id="sessions-today"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Présence cette semaine</div>
+        <div class="week-chart" id="week-chart"></div>
+        <div class="week-labels" id="week-labels"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Cours actif — Progression</div>
+        <div class="progress-info">
+          <span id="progress-label">Réseaux L3</span>
+          <span id="progress-value" class="green-text">31 / 42</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:74%"></div></div>
+      </div>
+    </section>
+
+    <!-- SCANNER -->
+    <section id="screen-scanner" class="screen">
+      <div class="card">
+        <div class="card-header">Sélectionner le cours</div>
+        <div class="chips-row" id="course-chips">
+          <button class="chip selected" onclick="selectChip(this,'Réseaux L3')">Réseaux L3</button>
+          <button class="chip" onclick="selectChip(this,'Algorithmes L2')">Algo L2</button>
+          <button class="chip" onclick="selectChip(this,'Bases de données M1')">BD M1</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Scanner la carte étudiant</div>
+
+        <!-- Camera scanner -->
+        <div id="camera-scanner" class="camera-box hidden">
+          <video id="qr-video" autoplay playsinline></video>
+          <canvas id="qr-canvas" class="hidden"></canvas>
+          <div class="scan-overlay">
+            <div class="scan-frame">
+              <div class="corner tl"></div><div class="corner tr"></div>
+              <div class="corner bl"></div><div class="corner br"></div>
+              <div class="scan-beam"></div>
+            </div>
+            <p class="scan-hint">Pointez vers le QR code de la carte</p>
+          </div>
+          <button class="btn-stop" onclick="stopCamera()">✕ Fermer</button>
+        </div>
+
+        <!-- Demo scanner (when no camera) -->
+        <div id="demo-scanner" class="demo-box" onclick="triggerDemoScan()">
+          <div class="demo-frame">
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="scan-beam"></div>
+          </div>
+          <p class="demo-hint">Appuyez pour simuler un scan</p>
+        </div>
+
+        <div class="scanner-btns">
+          <button class="btn-primary" onclick="startCamera()">📷 Activer la caméra</button>
+          <button class="btn-secondary" onclick="triggerDemoScan()">⚡ Scan démo</button>
+        </div>
+
+        <div id="scan-result" class="scan-result hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Journal des scans <span id="scan-count" class="badge">2</span></div>
+        <div id="scan-log" class="students-list"></div>
+      </div>
+    </section>
+
+    <!-- STUDENTS -->
+    <section id="screen-students" class="screen">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Rechercher un étudiant..." oninput="filterStudents(this.value)">
+      </div>
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="filterByStatus(this,'all')">Tous</button>
+        <button class="filter-btn" onclick="filterByStatus(this,'present')">Présents</button>
+        <button class="filter-btn" onclick="filterByStatus(this,'absent')">Absents</button>
+        <button class="filter-btn" onclick="filterByStatus(this,'late')">Retard</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div id="students-list" class="students-list"></div>
+      </div>
+    </section>
+
+    <!-- SESSIONS -->
+    <section id="screen-sessions" class="screen">
+      <div class="card">
+        <div class="card-header">Ajouter une session</div>
+        <div class="form-group">
+          <label>Cours</label>
+          <select id="new-course">
+            <option>Réseaux L3</option>
+            <option>Algorithmes L2</option>
+            <option>Bases de données M1</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="new-date">
+          </div>
+          <div class="form-group">
+            <label>Heure</label>
+            <input type="time" id="new-time">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Salle</label>
+          <input type="text" id="new-room" placeholder="Ex: Amphi B">
+        </div>
+        <button class="btn-primary full-width" onclick="addSession()">+ Créer la session</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Toutes les sessions</div>
+        <div id="all-sessions"></div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section id="screen-stats" class="screen">
+      <div class="card">
+        <div class="card-header">Taux global de présence</div>
+        <div class="big-stat">
+          <span class="big-num blue-text">78%</span>
+          <span class="big-sub green-text">↑ +3% ce mois</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:78%"></div></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-num">28</div>
+          <div class="stat-lbl">Sessions ce mois</div>
+        </div>
+        <div class="stat-card amber">
+          <div class="stat-num">5</div>
+          <div class="stat-lbl">Alertes absences</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Meilleure assiduité</div>
+        <div id="top-students"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Présence par cours</div>
+        <div id="course-stats"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Notifications</div>
+        <div id="notifications"></div>
+      </div>
+    </section>
+
+    <!-- QR GENERATOR -->
+    <section id="screen-generator" class="screen">
+      <div class="card">
+        <div class="card-header">Générer une carte étudiant QR</div>
+        <div class="form-group">
+          <label>Étudiant</label>
+          <select id="gen-student" onchange="updatePreview()">
+          </select>
+        </div>
+        <button class="btn-primary full-width" onclick="generateCard()">🪪 Générer la carte</button>
+      </div>
+
+      <div class="card" id="card-preview-box" style="display:none">
+        <div class="card-header">Aperçu de la carte</div>
+        <div class="student-card" id="student-card-preview">
+          <div class="card-univ">Université de Douala</div>
+          <div class="card-dept">Département Informatique</div>
+          <div class="card-avatar-wrap"><div class="card-avatar" id="card-avatar">NK</div></div>
+          <div class="card-name" id="card-name">Ngo Kamga Solange</div>
+          <div class="card-id" id="card-id">UDL-2023-0127</div>
+          <div id="qr-display"></div>
+          <div class="card-valid">Valide 2025/2026</div>
+        </div>
+        <button class="btn-secondary full-width" style="margin-top:12px" onclick="printCard()">🖨️ Imprimer</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" onclick="switchScreen('dashboard')">
+      <span class="tab-icon">📊</span><span class="tab-lbl">Accueil</span>
+    </button>
+    <button class="nav-tab" onclick="switchScreen('scanner')">
+      <span class="tab-icon">📷</span><span class="tab-lbl">Scanner</span>
+    </button>
+    <button class="nav-tab" onclick="switchScreen('students')">
+      <span class="tab-icon">👥</span><span class="tab-lbl">Étudiants</span>
+    </button>
+    <button class="nav-tab" onclick="switchScreen('stats')">
+      <span class="tab-icon">📈</span><span class="tab-lbl">Stats</span>
+    </button>
+    <button class="nav-tab" onclick="switchScreen('generator')">
+      <span class="tab-icon">🪪</span><span class="tab-lbl">Cartes</span>
+    </button>
+  </nav>
+
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
